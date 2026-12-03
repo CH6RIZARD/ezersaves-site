@@ -29,7 +29,7 @@
       autocapture: true,
       session_recording: { maskAllInputs: true, maskInputOptions: { password: true, email: true, tel: true } },
       loaded: function (p) {
-        p.register({ brand: BRAND });
+        p.register({ brand: BRAND, platform: 'web' });
         if (Object.keys(utm).length) p.register_for_session(utm);   // every event of this visit carries the ad campaign
         ready = true; q.splice(0).forEach(function (e) { p.capture(e[0], e[1]); });
       }
