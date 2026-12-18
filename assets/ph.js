@@ -6,6 +6,9 @@
   var BRAND = (me && me.getAttribute('data-brand')) || '';
   var ALLOW = { ezer: 1, 'void-archive': 1, maren: 1, 'impact-threads': 1, portfolio: 1 };
   if (!ALLOW[BRAND] || window.__vcReplay) return;
+  // Inside a same-site iframe (the portfolio's Hugo dorm): the parent page records it, so stay quiet here.
+  // Recording here too shared the tab's session id and overwrote the visitor's real page with the iframe.
+  try { if (window.top !== window && window.top.location.host) return; } catch (e) {}
   window.__vcReplay = 1;
   var KEY = 'vc_replay_pub_2026';
   var id = '';
@@ -21,38 +24,58 @@
   function bodyFor(batch) {
     return JSON.stringify({ key: KEY, brand: BRAND, id: id, platform: 'web', form: form, url: location.href, events: batch });
   }
+  // Take events off the queue up to ~900 KB (always at least one).
+  function take(limit) {
+    var batch = [], size = 0;
+    while (buf.length && batch.length < 40) {
+      var n = JSON.stringify(buf[0]).length;
+      if (batch.length && size + n > limit) break;
+      batch.push(buf.shift()); size += n;
+    }
+    return batch;
+  }
+  // Browsers reject keepalive fetches over 64 KB, which silently stalled every page with a big snapshot.
+  // Normal sends use a plain fetch; only small bodies get keepalive.
   function send() {
     if (!buf.length || sending) return;
-    var batch = buf.splice(0, 20);
-    var body = bodyFor(batch);
-    if (body.length > 1400000 && batch.length > 1) {
-      buf = batch.slice(1).concat(buf);
-      batch = [batch[0]];
-      body = bodyFor(batch);
-    }
+    var batch = take(900000), body = bodyFor(batch);
     sending = true;
     fetch(host + '/api/replay-in', {
-      method: 'POST', mode: 'cors', keepalive: true,
+      method: 'POST', mode: 'cors', keepalive: body.length < 60000,
       headers: { 'content-type': 'application/json' }, body: body
-    }).catch(function () { buf = batch.concat(buf); }).then(function () { sending = false; });
+    }).then(function (r) { if (r.status >= 500 || r.status === 429) buf = batch.concat(buf); },
+            function () { buf = batch.concat(buf); })
+      .then(function () { sending = false; });
+  }
+  // Page is going away (next product, cart, tab closed): beacon out what is left in small pieces.
+  function flush() {
+    var beacon = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
+    while (buf.length) {
+      var batch = take(55000), body = bodyFor(batch);
+      var ok = false;
+      if (beacon && body.length < 60000) { try { ok = beacon(host + '/api/replay-in', new Blob([body], { type: 'text/plain' })); } catch (e) {} }
+      if (!ok) { try { fetch(host + '/api/replay-in', { method: 'POST', mode: 'cors', headers: { 'content-type': 'application/json' }, body: body }); } catch (e) {} }
+    }
   }
 
   function boot() {
     if (!window.rrweb || !window.rrweb.record) return;
     window.rrweb.record({
-      emit: function (event) { buf.push(event); if (buf.length >= 25) send(); },
+      emit: function (event) { buf.push(event); if (event.type === 2 || buf.length >= 25) send(); },
       maskAllInputs: true,
       maskInputOptions: { password: true, email: true, tel: true },
-      sampling: { mousemove: 80, mouseInteraction: true, scroll: 150, input: 'last' },
       checkoutEveryNms: 20000,
-      blockSelector: '[data-replay-block]'
+      blockSelector: '[data-replay-block]',
+      recordCanvas: true,
+      sampling: { mousemove: 80, mouseInteraction: true, scroll: 150, input: 'last', canvas: 1 },
+      dataURLOptions: { type: 'image/webp', quality: 0.5 }
     });
-    setInterval(send, 3000);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) send(); });
-    window.addEventListener('pagehide', send);
+    setInterval(send, 2000);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+    window.addEventListener('pagehide', flush);
   }
 
-  fetch('https://ch6rizard.github.io/vf-5703b66ba4/current.json', { cache: 'no-store' })
+  fetch('https://chiagozie.tech/vf-5703b66ba4/current.json', { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (j) { if (j && j.url) host = String(j.url).replace(/\/$/, ''); })
     .catch(function () {})
