@@ -10,6 +10,49 @@
   // Recording here too shared the tab's session id and overwrote the visitor's real page with the iframe.
   try { if (window.top !== window && window.top.location.host) return; } catch (e) {}
   window.__vcReplay = 1;
+  var RRWEB = 'https://cdn.jsdelivr.net/npm/rrweb@2.4.0/umd/rrweb.js';
+  // Our own sites. A page of ours shown inside another of ours (a project inside the portfolio) records into the
+  // top page's session, so the replay shows the project instead of a blank box. Anyone else embedding us gets nothing.
+  var OURS = /^https:\/\/((www\.)?(chiagozie\.tech|ezersaves\.com|live-maren\.com|impact-threads\.com)|void-app-d35c\.pages\.dev|[a-z0-9-]+\.daniel4chigs\.workers\.dev)$/;
+  function loadRrweb(cb) {
+    if (window.rrweb && window.rrweb.record) return cb();
+    var s = document.createElement('script');
+    s.async = true; s.src = RRWEB; s.onload = cb;
+    document.head.appendChild(s);
+  }
+  if (window.top !== window) {
+    // Cross-origin frame. Say hello to the top page; if it is ours and recording, it answers 'snap' and we pass every
+    // event up to it (rrweb posts them to window.parent). No answer in 10 s: record on our own as a normal visit.
+    var mode = '';
+    addEventListener('message', function (e) {
+      if (!e.data || e.data.vcReplay !== 'snap' || e.source !== window.top || !OURS.test(e.origin)) return;
+      if (mode === 'child') { try { window.rrweb.record.takeFullSnapshot(true); } catch (er) {} return; }
+      if (mode) return;
+      mode = 'child';
+      loadRrweb(function () {
+        window.rrweb.record({
+          recordCrossOriginIframes: true,
+          maskAllInputs: true,
+          maskInputOptions: { password: true, email: true, tel: true },
+          blockSelector: '[data-replay-block]',
+          recordCanvas: true,
+          sampling: { mousemove: 80, mouseInteraction: true, scroll: 150, input: 'last', canvas: 1 },
+          dataURLOptions: { type: 'image/webp', quality: 0.5 }
+        });
+      });
+    });
+    // The top page may still be loading its own recorder: keep saying hello until it answers.
+    var tries = 0;
+    loadRrweb(function hello() {
+      if (mode) return;
+      if (++tries > 10) { mode = 'own'; return start(); }
+      try { window.top.postMessage({ vcReplay: 'hello' }, '*'); } catch (e) {}
+      setTimeout(hello, 1000);
+    });
+    return;
+  }
+  start();
+  function start() {
   var KEY = 'vc_replay_pub_2026';
   var id = '';
   try { id = sessionStorage.getItem('vc_rid') || ''; } catch (e) {}
@@ -65,16 +108,72 @@
 
   function boot() {
     if (!window.rrweb || !window.rrweb.record) return;
+    // Our pages inside cross-origin frames (portfolio projects) say hello; answer once we record, and again after
+    // every full snapshot of ours, which rebuilds their frame empty, so they resend theirs.
+    var kids = [], recording = false;
+    function snap(w) { try { w.postMessage({ vcReplay: 'snap' }, '*'); } catch (e) {} }
+    addEventListener('message', function (e) {
+      if (!e.data || e.data.vcReplay !== 'hello' || !e.source || !OURS.test(e.origin)) return;
+      if (kids.indexOf(e.source) < 0) kids.push(e.source);
+      if (recording) snap(e.source);
+    });
+    // Animations that only move things (the portfolio's dove, Hugo's rope, every frame) arrive 60 times a second and
+    // filled a visit's 14 MB quota in about a minute, after which nothing more was stored. Fold attribute-only changes
+    // into one event per 100 ms: the replay still moves, at a tenth of the size.
+    var held = null, heldIds = {};
+    function release() { if (held) { buf.push(held); held = null; heldIds = {}; } }
+    function fold(ev) {
+      var at = ev.data.attributes;
+      for (var i = 0; i < at.length; i++) {
+        var o = heldIds[at[i].id]; if (!o) continue;
+        for (var k in at[i].attributes) {
+          var a = o.attributes[k], b = at[i].attributes[k];
+          if (a && b && (typeof a === 'object') !== (typeof b === 'object')) return false;
+        }
+      }
+      for (var j = 0; j < at.length; j++) {
+        var h = heldIds[at[j].id];
+        if (!h) { held.data.attributes.push(at[j]); heldIds[at[j].id] = at[j]; continue; }
+        for (var key in at[j].attributes) {
+          var x = h.attributes[key], y = at[j].attributes[key];
+          if (x && y && typeof x === 'object') { for (var p in y) x[p] = y[p]; } else h.attributes[key] = y;
+        }
+      }
+      held.timestamp = ev.timestamp;
+      return true;
+    }
+    function attrOnly(ev) {
+      var d = ev.data;
+      return ev.type === 3 && d.source === 0 && !d.isAttachIframe && !d.adds.length && !d.removes.length && !d.texts.length;
+    }
     window.rrweb.record({
-      emit: function (event) { buf.push(event); if (event.type === 2 || buf.length >= 300) send(); },
+      recordCrossOriginIframes: true,
+      emit: function (event) {
+        if (attrOnly(event)) {
+          if (held && fold(event)) return;
+          release();
+          held = event;
+          for (var n = 0; n < event.data.attributes.length; n++) heldIds[event.data.attributes[n].id] = event.data.attributes[n];
+          setTimeout(release, 100);
+          return;
+        }
+        release();
+        buf.push(event);
+        if (event.type === 2) {
+          kids = kids.filter(function (w) { return !w.closed; });
+          setTimeout(function () { kids.forEach(snap); }, 0);
+        }
+        if (event.type === 2 || buf.length >= 300) send();
+      },
       maskAllInputs: true,
       maskInputOptions: { password: true, email: true, tel: true },
       checkoutEveryNms: 20000,
-      blockSelector: '[data-replay-block]',
+      blockSelector: '[data-replay-block], #scion-hud',
       recordCanvas: true,
       sampling: { mousemove: 80, mouseInteraction: true, scroll: 150, input: 'last', canvas: 1 },
       dataURLOptions: { type: 'image/webp', quality: 0.5 }
     });
+    recording = true;
     setInterval(send, 2000);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
     window.addEventListener('pagehide', flush);
@@ -84,11 +183,6 @@
     .then(function (r) { return r.json(); })
     .then(function (j) { if (j && j.url) host = String(j.url).replace(/\/$/, ''); })
     .catch(function () {})
-    .then(function () {
-      var s = document.createElement('script');
-      s.async = true;
-      s.src = 'https://cdn.jsdelivr.net/npm/rrweb@2.4.0/umd/rrweb.js';
-      s.onload = boot;
-      document.head.appendChild(s);
-    });
+    .then(function () { loadRrweb(boot); });
+  }
 })();
