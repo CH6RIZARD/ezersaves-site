@@ -35,13 +35,13 @@
     return batch;
   }
   // Browsers reject keepalive fetches over 64 KB, which silently stalled every page with a big snapshot.
-  // Normal sends use a plain fetch; only small bodies get keepalive.
+  // Normal sends use a plain fetch (the keepalive quota is shared and runs out); unload uses sendBeacon.
   function send() {
     if (!buf.length || sending) return;
     var batch = take(900000), body = bodyFor(batch);
     sending = true;
     fetch(host + '/api/replay-in', {
-      method: 'POST', mode: 'cors', keepalive: body.length < 60000,
+      method: 'POST', mode: 'cors',
       headers: { 'content-type': 'application/json' }, body: body
     }).then(function (r) { if (r.status >= 500 || r.status === 429) buf = batch.concat(buf); },
             function () { buf = batch.concat(buf); })
