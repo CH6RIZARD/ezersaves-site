@@ -61,7 +61,9 @@
     try { sessionStorage.setItem('vc_rid', id); } catch (e) {}
   }
   var host = 'https://vf-5703b66ba4.impact-threads.com';
-  var form = (window.innerWidth || 1200) < 900 ? 'phone' : 'desktop';
+  // screen.width, not innerWidth: a phone reports a 980 px layout viewport until the page's viewport tag is parsed, and
+  // ph.js often runs before that, so phone visits were filed (and sized in the player) as desktop.
+  var form = (Math.min(screen.width || 1e4, window.innerWidth || 1e4)) < 900 ? 'phone' : 'desktop';
   var buf = [], sending = false, holdUntil = 0;
 
   function bodyFor(batch) {
