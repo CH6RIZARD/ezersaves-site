@@ -19,15 +19,15 @@
   }
   var host = 'https://vf-5703b66ba4.impact-threads.com';
   var form = (window.innerWidth || 1200) < 900 ? 'phone' : 'desktop';
-  var buf = [], sending = false;
+  var buf = [], sending = false, holdUntil = 0;
 
   function bodyFor(batch) {
     return JSON.stringify({ key: KEY, brand: BRAND, id: id, platform: 'web', form: form, url: location.href, events: batch });
   }
-  // Take events off the queue up to ~900 KB (always at least one).
+  // Take events off the queue up to ~900 KB (always at least one). The collector keeps at most 400 events per post.
   function take(limit) {
     var batch = [], size = 0;
-    while (buf.length && batch.length < 40) {
+    while (buf.length && batch.length < 300) {
       var n = JSON.stringify(buf[0]).length;
       if (batch.length && size + n > limit) break;
       batch.push(buf.shift()); size += n;
@@ -36,15 +36,20 @@
   }
   // Browsers reject keepalive fetches over 64 KB, which silently stalled every page with a big snapshot.
   // Normal sends use a plain fetch (the keepalive quota is shared and runs out); unload uses sendBeacon.
+  // The collector allows 90 posts a minute per visitor. Sending 40 events at a time on every emit burned that
+  // in seconds on style-heavy pages (Void Archive's react-native-web adds hundreds of CSS rules at load), and every
+  // retry after a 429 counted too, so nothing was stored. Bigger batches, and a pause after a refusal.
   function send() {
-    if (!buf.length || sending) return;
+    if (!buf.length || sending || Date.now() < holdUntil) return;
     var batch = take(900000), body = bodyFor(batch);
     sending = true;
     fetch(host + '/api/replay-in', {
       method: 'POST', mode: 'cors',
       headers: { 'content-type': 'application/json' }, body: body
-    }).then(function (r) { if (r.status >= 500 || r.status === 429) buf = batch.concat(buf); },
-            function () { buf = batch.concat(buf); })
+    }).then(function (r) {
+      if (r.status === 429) holdUntil = Date.now() + 30000;
+      if (r.status >= 500 || r.status === 429) buf = batch.concat(buf);
+    }, function () { buf = batch.concat(buf); holdUntil = Date.now() + 5000; })
       .then(function () { sending = false; });
   }
   // Page is going away (next product, cart, tab closed): beacon out what is left in small pieces.
@@ -61,7 +66,7 @@
   function boot() {
     if (!window.rrweb || !window.rrweb.record) return;
     window.rrweb.record({
-      emit: function (event) { buf.push(event); if (event.type === 2 || buf.length >= 25) send(); },
+      emit: function (event) { buf.push(event); if (event.type === 2 || buf.length >= 300) send(); },
       maskAllInputs: true,
       maskInputOptions: { password: true, email: true, tel: true },
       checkoutEveryNms: 20000,
