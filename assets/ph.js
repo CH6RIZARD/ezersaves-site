@@ -88,13 +88,17 @@
     if (!buf.length || sending || Date.now() < holdUntil) return;
     var batch = take(900000), body = bodyFor(batch);
     sending = true;
+    // A post that never answers (a stalled tunnel) must not hold every later send: give up after 45 s and retry.
+    var ac = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ac) ac.abort(); }, 45000);
     fetch(host + '/api/replay-in', {
-      method: 'POST', mode: 'cors',
+      method: 'POST', mode: 'cors', signal: ac ? ac.signal : undefined,
       headers: { 'content-type': 'application/json' }, body: body
     }).then(function (r) {
+      clearTimeout(t);
       if (r.status === 429) holdUntil = Date.now() + 30000;
       if (r.status >= 500 || r.status === 429) buf = batch.concat(buf);
-    }, function () { buf = batch.concat(buf); holdUntil = Date.now() + 5000; })
+    }, function () { clearTimeout(t); buf = batch.concat(buf); holdUntil = Date.now() + 5000; })
       .then(function () { sending = false; });
   }
   // Page is going away (next product, cart, tab closed): beacon out what is left in small pieces.
@@ -179,6 +183,9 @@
     setInterval(send, 2000);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
     window.addEventListener('pagehide', flush);
+    // Back/forward restores a page from the browser's cache without reloading it: record it afresh, or the replay
+    // keeps showing the page the visitor left and applies this page's changes to it.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { try { window.rrweb.record.takeFullSnapshot(true); } catch (er) {} } });
   }
 
   fetch('https://chiagozie.tech/vf-5703b66ba4/current.json', { cache: 'no-store' })
