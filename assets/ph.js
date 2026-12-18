@@ -167,7 +167,7 @@
       },
       maskAllInputs: true,
       maskInputOptions: { password: true, email: true, tel: true },
-      checkoutEveryNms: 20000,
+      checkoutEveryNms: 60000,
       blockSelector: '[data-replay-block], #scion-hud',
       recordCanvas: true,
       sampling: { mousemove: 80, mouseInteraction: true, scroll: 150, input: 'last', canvas: 1 },
