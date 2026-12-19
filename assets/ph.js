@@ -9,6 +9,21 @@
   // Inside a same-site iframe (the portfolio's Hugo dorm): the parent page records it, so stay quiet here.
   // Recording here too shared the tab's session id and overwrote the visitor's real page with the iframe.
   try { if (window.top !== window && window.top.location.host) return; } catch (e) {}
+  // No recording at all, nothing loaded and nothing sent:
+  //  - automated browsers (navigator.webdriver: Playwright, Puppeteer, Selenium). Test loops on our own machines opened
+  //    the live sites every minute and filled the 160-session store. ?ph_rec=1 on the page URL records that page anyway
+  //    (for testing the recorder itself).
+  //  - a browser that opened any page of this site with ?ph_off=1 once (a plain flag kept by this site in this browser
+  //    only; ?ph_off=0 clears it).
+  var off = 0;
+  try {
+    var qo = /[?&]ph_off=([01])(&|#|$)/.exec(location.search);
+    if (qo && qo[1] === '1') off = 1;
+    if (qo) { if (off) localStorage.setItem('vc_off', '1'); else localStorage.removeItem('vc_off'); }
+    if (localStorage.getItem('vc_off') === '1') off = 1;
+  } catch (e) {}
+  if (navigator.webdriver && !/[?&]ph_rec=1(&|#|$)/.test(location.search)) off = 1;
+  if (off) return;
   window.__vcReplay = 1;
   var RRWEB = 'https://cdn.jsdelivr.net/npm/rrweb@2.4.0/umd/rrweb.js';
   // Our own sites. A page of ours shown inside another of ours (a project inside the portfolio) records into the
