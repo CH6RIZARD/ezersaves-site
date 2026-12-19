@@ -37,15 +37,17 @@
 <h2>3. Retention schedule</h2>
 <table>
   <tr><th>Data</th><th>Retention</th><th>Trigger for disposal</th></tr>
-  <tr><td>Account record (email, name, password hash)</td><td>Life of account</td><td>User-initiated deletion</td></tr>
+  <tr><td>Account record (email, name, password hash, app passcode hash)</td><td>Life of account</td><td>User-initiated deletion</td></tr>
   <tr><td>Consent record (timestamp, policy version)</td><td>Life of account + 3 years</td><td>Evidentiary retention, then purge</td></tr>
   <tr><td>Plaid access tokens</td><td>Until the connection is removed</td><td>Disconnect or account deletion; revoked upstream first</td></tr>
   <tr><td>Bank transactions and balances</td><td>Life of account</td><td>Account deletion; cascade</td></tr>
   <tr><td>Email-derived subscription data</td><td>Life of account</td><td>Mailbox disconnect or account deletion</td></tr>
-  <tr><td>Raw email message bodies</td><td>Not retained</td><td>Parsed on the user's device and discarded after the scan; never transmitted to or stored on EZER servers. Only extracted subscription fields are stored</td></tr>
+  <tr><td>Raw email message bodies</td><td>Not retained</td><td>Connected mailboxes: parsed on the user's device and discarded after the scan; never transmitted to or stored on EZER servers. Forwarded receipts: held in server memory for the duration of one webhook request, parsed, and discarded; never written to the database, object storage or logs. In both cases only the extracted subscription fields are stored</td></tr>
   <tr><td>Mailbox OAuth tokens</td><td>Not retained server-side</td><td>Held only on the user's device; revoked by Settings › Inbox › Disconnect</td></tr>
   <tr><td>Savings goals, transfers, ledger entries</td><td>7 years</td><td>Financial recordkeeping obligation</td></tr>
   <tr><td>Application and error logs</td><td>30 days</td><td>Automatic rotation</td></tr>
+  <tr><td>App session recordings, EZER’s own (Android app: screen images with amounts, digits, names, emails and text fields covered; taps; screen names)</td><td>14 days after the session’s last activity, or sooner once more than 160 sessions are held</td><td>Automatic deletion; on request</td></tr>
+  <tr><td>App session recordings held by PostHog (Android app: screen images with text fields masked; other on-screen details not hidden)</td><td>PostHog’s retention period for our plan</td><td>PostHog’s automatic expiry; on request</td></tr>
   <tr><td>Encrypted database backups</td><td>30 days</td><td>Automatic rotation</td></tr>
 </table>
 <p>Where a record is subject to both a deletion request and a statutory retention obligation — principally the seven-year financial records above — the record is retained for the statutory term but is disassociated from the deleted user's identifiers.</p>
@@ -73,7 +75,7 @@
 
 <h2>7. Security of data at rest</h2>
 <ul>
-  <li>Passwords are stored only as bcrypt hashes and are not recoverable.</li>
+  <li>Passwords and app passcodes are stored only as bcrypt hashes and are not recoverable.</li>
   <li>Plaid access tokens are encrypted at rest under a key held separately from the database and supplied by environment configuration; the API refuses to start in production if that key is absent.</li>
   <li>All data is encrypted in transit over TLS.</li>
   <li>Production access is restricted to the policy owner and is logged.</li>
@@ -89,6 +91,7 @@
   <tr><td>Supabase</td><td>Managed Postgres</td><td>All stored personal data</td></tr>
   <tr><td>Railway</td><td>API hosting</td><td>Data in transit and in memory; logs</td></tr>
   <tr><td>RevenueCat, Apple, Google</td><td>Subscription billing</td><td>Purchase status; no financial account data</td></tr>
+  <tr><td>PostHog</td><td>Session recordings of the Android app</td><td>Screen images of app use, taps and screen names</td></tr>
 </table>
 <p>Sub-processors are bound by their own data protection terms. Adding one triggers a review of this policy under section 8.</p>
 
