@@ -65,9 +65,22 @@
   // ph.js often runs before that, so phone visits were filed (and sized in the player) as desktop.
   var form = (Math.min(screen.width || 1e4, window.innerWidth || 1e4)) < 900 ? 'phone' : 'desktop';
   var buf = [], sending = false, holdUntil = 0;
+  // "This is my device": the owner opens any page of a site with ?ph_dev=1 once, and his visits from this browser are
+  // filed under Developer & testing instead of Real users; ?ph_dev=0 clears it. A plain flag kept by this site in this
+  // browser only (no id, not shared between sites). Automated browsers say so themselves (navigator.webdriver).
+  var dev = 0, wd = navigator.webdriver ? 1 : 0;
+  try {
+    var q = /[?&]ph_dev=([01])(&|#|$)/.exec(location.search);
+    if (q) {
+      document.cookie = 'vc_dev=' + (q[1] === '1' ? '1; Max-Age=31536000' : '; Max-Age=0') + '; Path=/; SameSite=Lax';
+      if (q[1] === '1') localStorage.setItem('vc_dev', '1'); else localStorage.removeItem('vc_dev');
+    }
+  } catch (e) {}
+  try { dev = /(?:^|; )vc_dev=1/.test(document.cookie) ? 1 : 0; } catch (e) {}
+  try { if (localStorage.getItem('vc_dev') === '1') dev = 1; } catch (e) {}
 
   function bodyFor(batch) {
-    return JSON.stringify({ key: KEY, brand: BRAND, id: id, platform: 'web', form: form, url: location.href, events: batch });
+    return JSON.stringify({ key: KEY, brand: BRAND, id: id, platform: 'web', form: form, url: location.href, dev: dev, wd: wd, events: batch });
   }
   // Take events off the queue up to ~900 KB (always at least one). The collector keeps at most 400 events per post.
   function take(limit) {
