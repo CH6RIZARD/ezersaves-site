@@ -47,7 +47,6 @@
   <tr><td>Savings goals, transfers, ledger entries</td><td>7 years</td><td>Financial recordkeeping obligation</td></tr>
   <tr><td>Application and error logs</td><td>30 days</td><td>Automatic rotation</td></tr>
   <tr><td>App session recordings, EZER’s own (Android app: screen images with amounts, digits, names, emails and text fields covered; taps; screen names)</td><td>14 days after the session’s last activity, or sooner once more than 160 sessions are held</td><td>Automatic deletion; on request</td></tr>
-  <tr><td>App session recordings held by PostHog (Android app: screen images with text fields masked; other on-screen details not hidden)</td><td>PostHog’s retention period for our plan</td><td>PostHog’s automatic expiry; on request</td></tr>
   <tr><td>Encrypted database backups</td><td>30 days</td><td>Automatic rotation</td></tr>
 </table>
 <p>Where a record is subject to both a deletion request and a statutory retention obligation — principally the seven-year financial records above — the record is retained for the statutory term but is disassociated from the deleted user's identifiers.</p>
@@ -91,7 +90,7 @@
   <tr><td>Supabase</td><td>Managed Postgres</td><td>All stored personal data</td></tr>
   <tr><td>Railway</td><td>API hosting</td><td>Data in transit and in memory; logs</td></tr>
   <tr><td>RevenueCat, Apple, Google</td><td>Subscription billing</td><td>Purchase status; no financial account data</td></tr>
-  <tr><td>PostHog</td><td>Session recordings of the Android app</td><td>Screen images of app use, taps and screen names</td></tr>
+  <tr><td>PostHog</td><td>App usage events from the Android app</td><td>App installed/opened/backgrounded events with device type, OS and app version and a random identifier; no session recordings</td></tr>
 </table>
 <p>Sub-processors are bound by their own data protection terms. Adding one triggers a review of this policy under section 8.</p>
 
