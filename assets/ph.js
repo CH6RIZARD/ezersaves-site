@@ -1,9 +1,36 @@
-/* Session replay for ezersaves.com, Void Archive, MAREN and Impact Threads.
-   <script async src="https://ezersaves.com/assets/ph.js" data-brand="ezer|void-archive|maren|impact-threads"></script>
-   Sends a screen recording to Void Control. Typed passwords, emails and phone numbers are masked. */
+/* Session replay for ezersaves.com, Void Archive, MAREN, Impact Threads and the portfolio.
+   <script async src="https://ezersaves.com/assets/ph.js" data-brand="ezer|void-archive|maren|impact-threads|portfolio"></script>
+   Sends a screen recording to Void Control, and loads PostHog web analytics + session replay.
+   Typed passwords, emails and phone numbers are masked. PostHog failures never block the page or Void Control. */
 (function () {
   var me = document.currentScript;
   var BRAND = (me && me.getAttribute('data-brand')) || '';
+
+  // Google Play install attribution for ezersaves.com. Static hrefs already carry the default
+  // referrer; this rewrites them when the landing URL (or this tab) has UTM parameters.
+  try { tagPlayStoreLinks(); } catch (e) {}
+
+  // Shared quiet flags for Void Control and PostHog:
+  //  - automated browsers (navigator.webdriver), unless ?ph_rec=1
+  //  - ?ph_off=1 / localStorage vc_off
+  var off = 0;
+  try {
+    var qo = /[?&]ph_off=([01])(&|#|$)/.exec(location.search);
+    if (qo && qo[1] === '1') off = 1;
+    if (qo) { if (off) localStorage.setItem('vc_off', '1'); else localStorage.removeItem('vc_off'); }
+    if (localStorage.getItem('vc_off') === '1') off = 1;
+  } catch (e) {}
+  if (navigator.webdriver && !/[?&]ph_rec=1(&|#|$)/.test(location.search)) off = 1;
+
+  var framed = 0;
+  try { framed = window.top !== window ? 1 : 0; } catch (e) { framed = 1; }
+
+  // PostHog web analytics + session replay. Top-level pages only, so an embedded project
+  // does not open a second session. Failures stay inside this try and never stop Void Control.
+  if (!off && !framed) {
+    try { bootPostHog(BRAND || String(location.hostname || '').replace(/^www\./, '')); } catch (e) {}
+  }
+
   var ALLOW = { ezer: 1, 'void-archive': 1, maren: 1, 'impact-threads': 1, portfolio: 1 };
   if (!ALLOW[BRAND] || window.__vcReplay) return;
   // Inside a same-site iframe (the portfolio's Hugo dorm): the parent page records it, so stay quiet here.
@@ -15,14 +42,6 @@
   //    (for testing the recorder itself).
   //  - a browser that opened any page of this site with ?ph_off=1 once (a plain flag kept by this site in this browser
   //    only; ?ph_off=0 clears it).
-  var off = 0;
-  try {
-    var qo = /[?&]ph_off=([01])(&|#|$)/.exec(location.search);
-    if (qo && qo[1] === '1') off = 1;
-    if (qo) { if (off) localStorage.setItem('vc_off', '1'); else localStorage.removeItem('vc_off'); }
-    if (localStorage.getItem('vc_off') === '1') off = 1;
-  } catch (e) {}
-  if (navigator.webdriver && !/[?&]ph_rec=1(&|#|$)/.test(location.search)) off = 1;
   if (off) return;
   window.__vcReplay = 1;
   var RRWEB = 'https://cdn.jsdelivr.net/npm/rrweb@2.4.0/umd/rrweb.js';
@@ -222,4 +241,100 @@
     .catch(function () {})
     .then(function () { loadRrweb(boot); });
   }
+
+  function tagPlayStoreLinks() {
+    var host = String(location.hostname || '').replace(/^www\./, '');
+    if (host !== 'ezersaves.com' && host !== 'localhost' && host !== '127.0.0.1') return;
+    var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+    var DEFAULTS = { utm_source: 'website', utm_medium: 'referral', utm_campaign: 'ezersaves_site' };
+    var STORE = 'ezer_play_utm';
+    var PLAY = 'play.google.com/store/apps/details';
+    var APP = 'id=com.ezersaves.app';
+
+    function readUtms(search) {
+      var out = {}, q = String(search || '').replace(/^\?/, '').split('&');
+      for (var i = 0; i < q.length; i++) {
+        if (!q[i]) continue;
+        var pair = q[i].split('=');
+        var k = decodeURIComponent((pair[0] || '').replace(/\+/g, ' '));
+        if (KEYS.indexOf(k) < 0 || pair.length < 2) continue;
+        var v = decodeURIComponent((pair.slice(1).join('=') || '').replace(/\+/g, ' '));
+        if (v) out[k] = v;
+      }
+      return out;
+    }
+
+    var incoming = readUtms(location.search);
+    var stored = {};
+    try { stored = JSON.parse(sessionStorage.getItem(STORE) || '{}') || {}; } catch (e) { stored = {}; }
+    var merged = {}, hasIncoming = 0, hasStored = 0, k;
+    for (var i = 0; i < KEYS.length; i++) {
+      k = KEYS[i];
+      if (incoming[k]) { merged[k] = incoming[k]; hasIncoming = 1; }
+      else if (stored[k]) { merged[k] = stored[k]; hasStored = 1; }
+    }
+    if (hasIncoming) { try { sessionStorage.setItem(STORE, JSON.stringify(merged)); } catch (e) {} }
+
+    var chosen = (hasIncoming || hasStored) ? merged : DEFAULTS;
+    var parts = [];
+    if (!chosen.utm_source) chosen.utm_source = DEFAULTS.utm_source;
+    if (!chosen.utm_medium) chosen.utm_medium = DEFAULTS.utm_medium;
+    if (!chosen.utm_campaign) chosen.utm_campaign = DEFAULTS.utm_campaign;
+    for (var j = 0; j < KEYS.length; j++) {
+      k = KEYS[j];
+      if (chosen[k]) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(chosen[k]));
+    }
+    var referrer = parts.join('&');
+
+    function apply(a) {
+      if (!a || !a.getAttribute) return;
+      var href = a.getAttribute('href') || '';
+      if (href.indexOf(PLAY) < 0 || href.indexOf(APP) < 0) return;
+      try {
+        var u = new URL(href, location.href);
+        u.searchParams.set('referrer', referrer);
+        a.setAttribute('href', u.toString());
+      } catch (e) {}
+    }
+    function applyAll() {
+      var links = document.querySelectorAll('a[href*="play.google.com/store/apps/details"]');
+      for (var n = 0; n < links.length; n++) apply(links[n]);
+    }
+    applyAll();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyAll);
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      while (t && t.tagName !== 'A') t = t.parentNode;
+      apply(t);
+    }, true);
+  }
+
+  function bootPostHog(brand) {
+    if (window.__phWeb) return;
+    window.__phWeb = 1;
+    !function(t,e){var o,n,p,r;e.__SV||(window.posthog&&window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+    if (!window.posthog || typeof window.posthog.init !== 'function') return;
+    window.posthog.init('phc_A7keyeV3t4ZZk6zUJHpkh9rNtpAzzb3mqi3fVWaEAdgE', {
+      api_host: 'https://us.i.posthog.com',
+      ui_host: 'https://us.posthog.com',
+      defaults: '2026-08-30',
+      capture_pageview: true,
+      capture_pageleave: true,
+      autocapture: true,
+      rageclick: true,
+      disable_session_recording: false,
+      save_campaign_params: true,
+      save_referrer: true,
+      persistence: 'localStorage+cookie',
+      session_recording: {
+        maskAllInputs: false,
+        maskInputOptions: { password: true, email: true, tel: true }
+      },
+      loaded: function (ph) {
+        try { ph.register({ brand: brand, surface: 'web' }); } catch (e) {}
+      }
+    });
+    try { window.posthog.register({ brand: brand, surface: 'web' }); } catch (e) {}
+  }
+
 })();
