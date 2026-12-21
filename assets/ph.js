@@ -2,6 +2,7 @@
    <script async src="https://ezersaves.com/assets/ph.js" data-brand="ezer|void-archive|maren|impact-threads|portfolio"></script>
    Sends a screen recording to Void Control, and loads PostHog web analytics.
    PostHog session replay stays on except on ezersaves.com (and www.ezersaves.com).
+   On recording hosts, network-timing capture is off and cross-origin iframes are recorded.
    Typed passwords, emails and phone numbers are masked. PostHog failures never block the page or Void Control. */
 (function () {
   var me = document.currentScript;
@@ -28,9 +29,11 @@
   try { framed = window.top !== window ? 1 : 0; } catch (e) { framed = 1; }
 
   // PostHog web analytics. Session replay is off on ezersaves.com and on for every other host.
-  // Top-level pages only, so an embedded project does not open a second session.
+  // Top-level pages always. On recording hosts, framed pages also boot PostHog so
+  // embedded iframes (Void, Hugo, and the other portfolio projects) can forward
+  // replay events to the parent instead of staying blank boxes.
   // Failures stay inside this try and never stop Void Control.
-  if (!off && !framed) {
+  if (!off && (!framed || !isEzerWeb)) {
     try { bootPostHog(BRAND || String(location.hostname || '').replace(/^www\./, '')); } catch (e) {}
   }
 
@@ -339,9 +342,12 @@
       }
     };
     if (!isEzerWeb) {
+      // Network timing currently makes up most of each website replay payload.
+      phConfig.capture_performance = false;
       phConfig.session_recording = {
         maskAllInputs: false,
-        maskInputOptions: { password: true, email: true, tel: true }
+        maskInputOptions: { password: true, email: true, tel: true },
+        recordCrossOriginIframes: true
       };
     }
     window.posthog.init('phc_A7keyeV3t4ZZk6zUJHpkh9rNtpAzzb3mqi3fVWaEAdgE', phConfig);
