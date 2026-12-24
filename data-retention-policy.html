@@ -47,6 +47,7 @@
   <tr><td>Savings goals, transfers, ledger entries</td><td>7 years</td><td>Financial recordkeeping obligation</td></tr>
   <tr><td>Application and error logs</td><td>30 days</td><td>Automatic rotation</td></tr>
   <tr><td>App session recordings, EZER’s own (Android app: screen images with amounts, digits, names, emails and text fields covered; taps; screen names)</td><td>14 days after the session’s last activity, or sooner once more than 160 sessions are held</td><td>Automatic deletion; on request</td></tr>
+  <tr><td>App session recordings held by PostHog (Android app: screen images with text fields masked; other on-screen details not hidden)</td><td>30 days</td><td>PostHog’s automatic expiry; on request</td></tr>
   <tr><td>Website analytics (PostHog: page views, clicks, referrer and campaign tags, device and viewport). Session recordings of page layout on related sites that load the same website script; typed passwords, emails and phone numbers masked</td><td>Held by PostHog for the project retention period, then deleted</td><td>Automatic deletion; on request</td></tr>
   <tr><td>Encrypted database backups</td><td>30 days</td><td>Automatic rotation</td></tr>
 </table>
@@ -91,7 +92,7 @@
   <tr><td>Supabase</td><td>Managed Postgres</td><td>All stored personal data</td></tr>
   <tr><td>Railway</td><td>API hosting</td><td>Data in transit and in memory; logs</td></tr>
   <tr><td>RevenueCat, Apple, Google</td><td>Subscription billing</td><td>Purchase status; no financial account data</td></tr>
-  <tr><td>PostHog</td><td>App usage events from the Android app, website analytics from ezersaves.com, and website analytics plus session recordings from related sites</td><td>Android: app installed/opened/backgrounded events with device type, OS and app version and a random identifier; no Android session recordings. ezersaves.com: page views, clicks, referrer and campaign tags, device and viewport. Related sites: those same website events, plus session recordings of page layout and navigation</td></tr>
+  <tr><td>PostHog</td><td>Session recordings of the Android app, screen names and app usage events; website analytics from ezersaves.com; website analytics plus session recordings from related sites</td><td>Android: screen images of app use (text fields masked; other on-screen details not hidden), taps, screen names, and installed/opened/backgrounded events with device type, OS and app version and a random identifier. ezersaves.com: page views, clicks, referrer and campaign tags, device and viewport. Related sites: those same website events, plus session recordings of page layout and navigation</td></tr>
 </table>
 <p>Sub-processors are bound by their own data protection terms. Adding one triggers a review of this policy under section 8.</p>
 

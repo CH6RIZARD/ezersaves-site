@@ -35,7 +35,7 @@
 <body>
 
 <h1>EZER Privacy Policy</h1>
-<p class="updated">Last updated: <strong>21 December 2026</strong></p>
+<p class="updated">Last updated: <strong>24 December 2026</strong></p>
 
 <p>EZER (“<strong>EZER</strong>,” “<strong>we</strong>,” “<strong>us</strong>”) is a personal finance app that finds recurring subscriptions in your accounts, shows you what they cost, and helps you decide what to keep. This policy explains what we collect, why, and what control you have.</p>
 
@@ -62,13 +62,16 @@
 
 <p id="recordings"><strong>Session recordings (Android app).</strong> To see where the app is confusing or broken, the Android app records how it is used. The iPhone app does not. While the app is open and in front, it takes roughly one low-resolution image of the app’s own screen each second, and notes where you tap and the name of each screen you open. It does not record sound, anything outside the app, or the keyboard.</p>
 
-<p>One recording is made, by EZER itself. No session recording is sent to an analytics provider or to any other third party.</p>
+<p>Two recordings are made, and they are not the same:</p>
 
 <ul>
   <li><strong>Our own recording.</strong> Before each image leaves your phone, the app covers these details with a plain block: money amounts, account and card digits, email addresses, your name, the contents of every text field, the keyboard’s area, the back of your EZER card, and any photo of a card. The details are found automatically, by reading the text on screen for amounts, runs of digits, email addresses and your name; text that is none of those, such as merchant names, dates and labels, stays visible, and so does the screen’s layout. The passcode keypad is not recorded at all: it is replaced by a blank image and taps on it are not noted. Each recording carries a random identifier created when the app is installed (it changes if you reinstall, and is not derived from your phone’s hardware or linked to your account), your phone’s model, its Android version, the app’s version, which store installed the app, the size of the app’s window, and whether the account holds a developer unlock; we use these to tell test devices from real use. These recordings are stored on a computer operated by EZER in the United States, are not labelled with your account, and are deleted automatically 14 days after the session’s last activity (sooner if more than 160 sessions are held).</li>
+  <li><strong>PostHog’s recording.</strong> The app also sends session recordings to PostHog, an analytics provider in the United States. In those, text fields are masked, but <strong>amounts, account digits, your name and your email are not hidden</strong> where they appear on screen. Layout and images stay visible. PostHog also receives the name of each screen you open, and app lifecycle events (installed, opened, backgrounded). After you sign in, PostHog is given your EZER account id (not your email or name) so those sessions can be matched to onboarding progress. PostHog keeps recordings for 30 days.</li>
 </ul>
 
-<p>The recording is not tied to your EZER account, so deleting your account does not find and remove it. To have recordings of your sessions deleted before they expire, write to the address in <a href="#contact">Contact</a> with the date, the approximate time and your phone model, and we will delete the sessions that match.</p>
+<p>Our own recording is not tied to your EZER account, so deleting your account does not find and remove it. PostHog recordings made after you sign in can be matched to your account id. To have recordings of your sessions deleted before they expire, write to the address in <a href="#contact">Contact</a> with the date, the approximate time and your phone model, and we will delete the sessions that match.</p>
+
+<p>When you sign in, the Android app identifies the PostHog session with your EZER account id only — not your email, name, or other personal details — so we can see where onboarding and bank-linking stop. PostHog also receives lightweight event names for those steps (for example that a screen was viewed, or that Plaid Link opened or failed). Those events do not include bank passwords, full account numbers, or email addresses.</p>
 
 <p id="website"><strong>Website visits (ezersaves.com).</strong> The marketing site records how pages are used so we can see layout, device size, and where visits stop. That includes page views, clicks, the referring site, campaign tags on the landing URL, and a session recording of the page. Passwords, email addresses and phone numbers typed into a form are masked. Automated browsers are not recorded. This website recording is separate from the Android app recording above.</p>
 
@@ -124,7 +127,7 @@
   <tr><td>Supabase</td><td>Database hosting</td></tr>
   <tr><td>Railway</td><td>Application hosting</td></tr>
   <tr><td>Apple, Google, RevenueCat</td><td>Processing and validating your EZER subscription purchase</td></tr>
-  <tr><td>PostHog</td><td>Android app usage events: when the app is installed, opened or put in the background, with your device type, Android version, app version and a random identifier. The Android app does not send session recordings or screen images to PostHog. On ezersaves.com, PostHog receives page views, clicks, referrer and campaign tags, and device and viewport details. On the related sites that load the same website script, PostHog also receives session recordings of page layout and navigation</td></tr>
+  <tr><td>PostHog</td><td>Session recordings of the Android app, screen names, app usage events, and after sign-in your EZER account id (see <a href="#recordings">Session recordings</a>). On ezersaves.com, PostHog receives page views, clicks, referrer and campaign tags, and device and viewport details. On the related sites that load the same website script, PostHog also receives session recordings of page layout and navigation</td></tr>
   <tr><td>A payment processor</td><td>Only if you enable automated savings transfers, to move funds you have authorised</td></tr>
 </table>
 
@@ -138,7 +141,7 @@
 
 <p>We keep your information while your account is active. Deleting your account removes your personal information — account details, bank connections, transactions, and email-derived subscription data — from our live database <strong>immediately</strong>. Encrypted backups still holding it are purged on a <strong>30-day</strong> rotation, after which no copy remains.</p>
 
-<p>Two things outlive that. Records of money movement (savings transfers and ledger entries) are kept for <strong>seven years</strong> to meet financial recordkeeping obligations, separated from your identifying details. Your consent record — when you accepted this policy and which version — is kept for three years as evidence that we had permission to process your data at all. Application logs rotate out after 30 days. Our own app session recordings are deleted 14 days after a session’s last activity.</p>
+<p>Two things outlive that. Records of money movement (savings transfers and ledger entries) are kept for <strong>seven years</strong> to meet financial recordkeeping obligations, separated from your identifying details. Your consent record — when you accepted this policy and which version — is kept for three years as evidence that we had permission to process your data at all. Application logs rotate out after 30 days. Our own app session recordings are deleted 14 days after a session’s last activity. PostHog session recordings are kept for 30 days.</p>
 
 <p>Our full <a href="https://ch6rizard.github.io/ezer/data-retention-policy.html" rel="noopener" target="_blank">Data Retention and Disposal Policy</a> sets out every category and its period.</p>
 
